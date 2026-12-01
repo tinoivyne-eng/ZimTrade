@@ -1,9 +1,7 @@
-const MODELS = [
+const BASE_MODELS = [
   process.env.GEMINI_MODEL,
   ...(process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash,gemini-3.1-flash-lite").split(","),
-]
-  .map((m) => (m || "").trim())
-  .filter((m, i, all) => m && all.indexOf(m) === i);
+];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,11 +19,16 @@ async function getUser(req) {
   return r.json();
 }
 
-// Asks Gemini, retrying and switching models when Google is busy
-async function askGemini(parts, json = true) {
+// Asks Gemini, retrying and switching models when Google is busy.
+// "preferred" is an optional model to try first.
+async function askGemini(parts, json = true, preferred = "") {
+  const models = [preferred, ...BASE_MODELS]
+    .map((m) => (m || "").trim())
+    .filter((m, i, all) => m && all.indexOf(m) === i);
+
   let busy = false;
 
-  for (const model of MODELS) {
+  for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const g = await fetch(

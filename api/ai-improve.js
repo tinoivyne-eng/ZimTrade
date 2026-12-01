@@ -1,6 +1,10 @@
 const { askGemini, getUser } = require("./_gemini");
 
-const LANGUAGES = { en: "English", sn: "Shona", nd: "Ndebele (isiNdebele)" };
+const LANGUAGES = {
+  en: "English",
+  sn: "Shona (chiShona, standard Zimbabwean Shona)",
+  nd: "Ndebele (isiNdebele, as spoken in Zimbabwe)",
+};
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
@@ -32,14 +36,26 @@ ${rules}
 Advert title: ${String(title || "").slice(0, 100)}
 Description:
 ${clean}`
-      : `Translate the classified advert description below into ${LANGUAGES[mode]}.
-Keep the meaning, numbers and names exactly. Return ONLY the translation, with no quotes and no explanation.
+      : `You are a careful translator for a classified adverts website in Zimbabwe.
+Translate the advert description below into ${LANGUAGES[mode]}.
+
+Rules:
+- Write the way ordinary Zimbabweans speak and write. Use simple words and SHORT sentences.
+- Translate meaning, not word for word.
+- Keep numbers, prices, currencies ($, USD, ZWG), phone numbers, brand names, model names and place names exactly as written.
+- For modern or technical items (for example laptop, phone, RAM, battery, WhatsApp) keep the common English word, as people normally do in Zimbabwe.
+- If you do not know a correct word in the target language, keep the English word. Never invent a word.
+- Do not add or remove any information.
+- Return ONLY the translation, with no quotes, no notes and no explanation.
 ${rules}
 
 Description:
 ${clean}`;
 
-  const { text: out, busy } = await askGemini([{ text: prompt }], false);
+  // Translations can use a stronger model (set GEMINI_TRANSLATE_MODEL in Vercel)
+  const preferred = mode === "improve" ? "" : process.env.GEMINI_TRANSLATE_MODEL || "";
+
+  const { text: out, busy } = await askGemini([{ text: prompt }], false, preferred);
 
   if (!out) {
     return res.status(busy ? 503 : 502).json({
