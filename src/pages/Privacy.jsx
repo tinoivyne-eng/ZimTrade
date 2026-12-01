@@ -42,21 +42,29 @@ export default function Privacy() {
         </p>
       </Section>
 
-      <Section title="5. How long we keep it">
+      <Section title="5. AI-assisted adverts">
+        <p>
+          If you use the "Fill in with AI" button, the photos you selected are sent to Google's
+          Gemini service to draft a title and description. Only use it with photos you are happy
+          to share. The button is optional, and you can always write your advert yourself.
+        </p>
+      </Section>
+
+      <Section title="6. How long we keep it">
         <p>
           We keep your data while your account is active. When an advert is deleted, its photos are
           deleted too. You can ask us to delete your account and data at any time.
         </p>
       </Section>
 
-      <Section title="6. Your rights">
+      <Section title="7. Your rights">
         <p>
           You can view and edit your details, delete your adverts, and ask for your account and data
           to be removed. Contact us to do this.
         </p>
       </Section>
 
-      <Section title="7. Contact">
+      <Section title="8. Contact">
         <p>
           Privacy questions:{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className="text-brand-700 font-semibold hover:underline">

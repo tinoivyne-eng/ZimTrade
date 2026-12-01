@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ImagePlus, X, Loader2 } from "lucide-react";
+import { ImagePlus, X, Loader2, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { CITIES } from "../data/cities";
 import { prepareImage, isHeic } from "../lib/images";
+import { draftAdvert } from "../lib/ai";
 
 const MAX_IMAGES = 5;
 
@@ -38,6 +39,8 @@ export default function PostAdvert() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiDone, setAiDone] = useState(false);
 
   useEffect(() => {
     supabase
@@ -90,6 +93,30 @@ export default function PostAdvert() {
   const removeFile = (index) => {
     URL.revokeObjectURL(files[index].preview);
     setFiles(files.filter((_, i) => i !== index));
+  };
+
+  const handleAiFill = async () => {
+    setError("");
+    setAiDone(false);
+    setAiLoading(true);
+    try {
+      const draft = await draftAdvert(
+        files.map((f) => f.file),
+        categories.map((c) => c.name)
+      );
+      const match = categories.find((c) => c.name === draft.category);
+      setForm((prev) => ({
+        ...prev,
+        title: draft.title || prev.title,
+        description: draft.description || prev.description,
+        condition: draft.condition,
+        categoryId: match ? String(match.id) : prev.categoryId,
+      }));
+      setAiDone(true);
+    } catch (err) {
+      setError(err.message || "AI could not fill in the advert.");
+    }
+    setAiLoading(false);
   };
 
   const handleSubmit = async (e) => {
@@ -196,6 +223,28 @@ export default function PostAdvert() {
               </label>
             )}
           </div>
+
+          {files.length > 0 && (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={handleAiFill}
+                disabled={aiLoading || processing || categories.length === 0}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-brand-700 to-brand-500 hover:opacity-90 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition"
+              >
+                {aiLoading ? (
+                  <><Loader2 size={16} className="animate-spin" /> Reading your photo...</>
+                ) : (
+                  <><Sparkles size={16} /> Fill in with AI</>
+                )}
+              </button>
+              {aiDone && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Draft added below. Please check it and add your price before publishing.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Title */}
@@ -284,7 +333,7 @@ export default function PostAdvert() {
         {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
         <button
-          disabled={submitting || processing}
+          disabled={submitting || processing || aiLoading}
           className="w-full py-3.5 bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2"
         >
           {submitting ? (
