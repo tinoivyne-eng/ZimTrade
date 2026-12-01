@@ -1,4 +1,4 @@
-const { askGemini, getUser } = require("../lib/gemini");
+const { askGemini, getUser } = require("./_gemini");
 
 const LANGUAGES = { en: "English", sn: "Shona", nd: "Ndebele (isiNdebele)" };
 

@@ -1,4 +1,4 @@
-const { askGemini, getUser } = require("../lib/gemini");
+const { askGemini, getUser } = require("./_gemini");
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const SB_URL = process.env.REACT_APP_SUPABASE_URL;
