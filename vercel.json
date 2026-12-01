@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/ai-draft.js": { "maxDuration": 30 }
+  },
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/adverts/:id", "destination": "/api/advert?id=:id" },

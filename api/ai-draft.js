@@ -1,5 +1,29 @@
 const CONDITIONS = ["New", "Used - Like new", "Used - Good", "Used - Fair"];
 
+// Tries your chosen model first, then backups if Google says it is busy
+const MODELS = [
+  process.env.GEMINI_MODEL,
+  ...(process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash,gemini-3.1-flash-lite").split(","),
+]
+  .map((m) => (m || "").trim())
+  .filter((m, i, all) => m && all.indexOf(m) === i);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function callGemini(model, body) {
+  return fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }
+  );
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
@@ -39,41 +63,62 @@ Reply with ONLY a JSON object with these keys:
 Rules: only state what you can actually see. Do not invent brand, model, size, age, specifications or price. If something is unclear, leave it out.
 If the photo is not a sellable item or service, reply with {"error":"Not a sellable item"}.`;
 
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+  const body = {
+    contents: [
+      {
+        parts: [
+          ...images.map((data) => ({ inline_data: { mime_type: "image/jpeg", data } })),
+          { text: prompt },
+        ],
+      },
+    ],
+    generationConfig: { responseMimeType: "application/json" },
+  };
+
+  // 3. Try each model, retrying once when Google is overloaded
+  let result = null;
+  let busy = false;
+
+  for (const model of MODELS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const g = await callGemini(model, body);
+
+        if (g.ok) {
+          result = await g.json();
+          break;
+        }
+
+        const text = await g.text();
+        console.error(`Gemini error ${g.status} (${model}, attempt ${attempt + 1})`, text);
+
+        // Overloaded or rate limited: wait a moment, retry, then try the next model
+        if (g.status === 503 || g.status === 429 || g.status === 500) {
+          busy = true;
+          await sleep(1200);
+          continue;
+        }
+
+        // Other errors (wrong model name, bad key): skip to the next model
+        break;
+      } catch (err) {
+        console.error("Gemini request failed", err);
+        break;
+      }
+    }
+    if (result) break;
+  }
+
+  if (!result) {
+    return res.status(busy ? 503 : 502).json({
+      error: busy
+        ? "The AI is very busy right now. Please try again in a minute, or write your advert yourself."
+        : "AI could not process the photo.",
+    });
+  }
 
   try {
-    const g = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": process.env.GEMINI_API_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                ...images.map((data) => ({ inline_data: { mime_type: "image/jpeg", data } })),
-                { text: prompt },
-              ],
-            },
-          ],
-          generationConfig: { responseMimeType: "application/json" },
-        }),
-      }
-    );
-
-    if (g.status === 429) {
-      return res.status(429).json({ error: "AI is busy right now. Please try again in a minute." });
-    }
-    if (!g.ok) {
-      console.error("Gemini error", g.status, await g.text());
-      return res.status(502).json({ error: "AI could not process the photo." });
-    }
-
-    const data = await g.json();
-    const parts = data.candidates?.[0]?.content?.parts || [];
+    const parts = result.candidates?.[0]?.content?.parts || [];
     const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("");
     const clean = text.replace(/```json|```/g, "").trim();
     const draft = JSON.parse(clean);
@@ -88,7 +133,7 @@ If the photo is not a sellable item or service, reply with {"error":"Not a sella
       description: String(draft.description || ""),
     });
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: "Something went wrong with the AI." });
+    console.error("Could not read AI reply", err);
+    return res.status(500).json({ error: "The AI gave an unreadable answer. Please try again." });
   }
 };
