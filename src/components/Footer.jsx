@@ -1,20 +1,13 @@
 import { Link } from "react-router-dom";
-import { Megaphone } from "lucide-react";
 import { APP_NAME } from "../config";
+import Logo from "./Logo";
 
 export default function Footer() {
   return (
     <footer className="bg-slate-900 text-slate-400">
       <div className="max-w-6xl mx-auto px-4 py-12 grid gap-8 md:grid-cols-4">
         <div>
-          <div className="flex items-center gap-2 text-white text-xl font-extrabold">
-            <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 flex items-center justify-center">
-              <Megaphone size={18} />
-            </span>
-            <span>
-              {APP_NAME}<span className="text-accent-400">.</span>
-            </span>
-          </div>
+          <Logo light />
           <p className="mt-3 text-sm">Everything Zimbabwe is selling, in one place.</p>
         </div>
         <div>
