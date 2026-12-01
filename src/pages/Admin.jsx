@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Trash2, Star, EyeOff, CheckCircle2, ShieldCheck, Megaphone, Users, Eye, Flag,
+  Trash2, Star, EyeOff, CheckCircle2, ShieldCheck, Megaphone, Users, Eye, Flag, ThumbsUp,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { formatPrice, timeAgo } from "../lib/format";
@@ -10,6 +10,20 @@ const statusStyle = {
   active: "bg-green-100 text-green-700",
   sold: "bg-slate-200 text-slate-700",
   hidden: "bg-amber-100 text-amber-800",
+};
+
+const aiStyle = {
+  ok: "bg-green-100 text-green-700",
+  review: "bg-amber-100 text-amber-800",
+  blocked: "bg-red-100 text-red-700",
+  unchecked: "bg-slate-100 text-slate-500",
+};
+
+const aiLabel = {
+  ok: "Passed",
+  review: "Needs review",
+  blocked: "Blocked",
+  unchecked: "Not checked",
 };
 
 function Stat({ icon: Icon, label, value }) {
@@ -113,9 +127,18 @@ export default function Admin() {
     setBusyId(null);
   };
 
-  const shown = adverts.filter((a) => filter === "all" || a.status === filter);
+  const isFlagged = (a) => a.ai_status === "review" || a.ai_status === "blocked";
+
+  const shown = adverts.filter((a) => {
+    if (filter === "all") return true;
+    if (filter === "flagged") return isFlagged(a);
+    if (filter === "unchecked") return a.ai_status === "unchecked";
+    return a.status === filter;
+  });
+
   const totalViews = adverts.reduce((sum, a) => sum + (a.views || 0), 0);
   const openReports = reports.filter((r) => r.status === "open").length;
+  const flaggedCount = adverts.filter(isFlagged).length;
 
   if (loading) return <p className="text-slate-500">Loading dashboard...</p>;
 
@@ -149,14 +172,19 @@ export default function Admin() {
                 {openReports}
               </span>
             )}
+            {t === "adverts" && flaggedCount > 0 && (
+              <span className="text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded-full">
+                {flaggedCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {tab === "adverts" && (
         <div className="mt-4">
-          <div className="flex gap-2 mb-4">
-            {["all", "active", "sold", "hidden"].map((f) => (
+          <div className="flex flex-wrap gap-2 mb-4">
+            {["all", "active", "sold", "hidden", "flagged", "unchecked"].map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
@@ -177,6 +205,7 @@ export default function Admin() {
                   <th className="px-4 py-3">Seller</th>
                   <th className="px-4 py-3">Price</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">AI check</th>
                   <th className="px-4 py-3">Posted</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -209,9 +238,25 @@ export default function Admin() {
                           {a.status}
                         </span>
                       </td>
+                      <td className="px-4 py-3 min-w-[160px]">
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${aiStyle[a.ai_status] || aiStyle.unchecked}`}>
+                          {aiLabel[a.ai_status] || "Not checked"}
+                        </span>
+                        {a.ai_reason && <p className="mt-1 text-xs text-slate-500 max-w-[200px]">{a.ai_reason}</p>}
+                      </td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-500">{timeAgo(a.created_at)}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
+                          {a.ai_status === "review" && a.status === "active" && (
+                            <button
+                              disabled={busy}
+                              title="Approve (the AI flag was wrong)"
+                              onClick={() => patchAdvert(a, { ai_status: "ok" })}
+                              className="p-2 rounded-lg text-green-600 hover:bg-green-50 disabled:opacity-50"
+                            >
+                              <ThumbsUp size={18} />
+                            </button>
+                          )}
                           <button
                             disabled={busy}
                             title={a.featured ? "Remove featured" : "Make featured"}
@@ -232,8 +277,13 @@ export default function Admin() {
                           ) : (
                             <button
                               disabled={busy}
-                              title="Make active"
-                              onClick={() => patchAdvert(a, { status: "active" })}
+                              title="Make active (also clears an AI flag)"
+                              onClick={() =>
+                                patchAdvert(a, {
+                                  status: "active",
+                                  ...(isFlagged(a) ? { ai_status: "ok" } : {}),
+                                })
+                              }
                               className="p-2 rounded-lg text-green-600 hover:bg-green-50 disabled:opacity-50"
                             >
                               <CheckCircle2 size={18} />

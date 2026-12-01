@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Eye, MapPin, Pencil, Trash2, CheckCircle2, RotateCcw, ImageOff, Plus } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Eye, MapPin, Pencil, Trash2, CheckCircle2, RotateCcw, ImageOff, Plus, ShieldAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice, timeAgo } from "../lib/format";
@@ -13,6 +13,9 @@ const statusStyle = {
 
 export default function MyAdverts() {
   const { user } = useAuth();
+  const location = useLocation();
+  const notice = location.state?.notice;
+
   const [adverts, setAdverts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,6 +79,13 @@ export default function MyAdverts() {
         </Link>
       </div>
 
+      {notice && (
+        <div className="mt-4 flex gap-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-4 text-sm">
+          <ShieldAlert size={20} className="shrink-0" />
+          <p>{notice}</p>
+        </div>
+      )}
+
       {error && <p className="mt-4 text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
       {loading ? (
@@ -92,6 +102,7 @@ export default function MyAdverts() {
           {adverts.map((a) => {
             const cover = [...(a.advert_images || [])].sort((x, y) => x.position - y.position)[0]?.url;
             const busy = busyId === a.id;
+            const blocked = a.ai_status === "blocked";
 
             return (
               <div
@@ -129,6 +140,16 @@ export default function MyAdverts() {
                     <span>Posted {timeAgo(a.created_at)}</span>
                   </div>
 
+                  {blocked && (
+                    <div className="mt-3 flex gap-2 bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 text-xs">
+                      <ShieldAlert size={16} className="shrink-0" />
+                      <p>
+                        Hidden by our safety check{a.ai_reason ? `: ${a.ai_reason}` : "."} Edit the advert and
+                        it will be checked again.
+                      </p>
+                    </div>
+                  )}
+
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Link
                       to={`/edit/${a.id}`}
@@ -137,23 +158,24 @@ export default function MyAdverts() {
                       <Pencil size={15} /> Edit
                     </Link>
 
-                    {a.status === "active" ? (
-                      <button
-                        disabled={busy}
-                        onClick={() => changeStatus(a, "sold")}
-                        className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg hover:border-brand-600 hover:text-brand-700 disabled:opacity-50"
-                      >
-                        <CheckCircle2 size={15} /> Mark as sold
-                      </button>
-                    ) : (
-                      <button
-                        disabled={busy}
-                        onClick={() => changeStatus(a, "active")}
-                        className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg hover:border-brand-600 hover:text-brand-700 disabled:opacity-50"
-                      >
-                        <RotateCcw size={15} /> Reactivate
-                      </button>
-                    )}
+                    {!blocked &&
+                      (a.status === "active" ? (
+                        <button
+                          disabled={busy}
+                          onClick={() => changeStatus(a, "sold")}
+                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg hover:border-brand-600 hover:text-brand-700 disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={15} /> Mark as sold
+                        </button>
+                      ) : (
+                        <button
+                          disabled={busy}
+                          onClick={() => changeStatus(a, "active")}
+                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg hover:border-brand-600 hover:text-brand-700 disabled:opacity-50"
+                        >
+                          <RotateCcw size={15} /> Reactivate
+                        </button>
+                      ))}
 
                     <button
                       disabled={busy}

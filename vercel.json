@@ -1,6 +1,8 @@
 {
   "functions": {
-    "api/ai-draft.js": { "maxDuration": 30 }
+    "api/ai-draft.js": { "maxDuration": 30 },
+    "api/ai-check.js": { "maxDuration": 30 },
+    "api/ai-improve.js": { "maxDuration": 30 }
   },
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },

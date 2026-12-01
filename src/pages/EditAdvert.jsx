@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, Loader2, ImagePlus, X, ShieldAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { CITIES } from "../data/cities";
 import { prepareImage, isHeic } from "../lib/images";
+import { checkAdvert } from "../lib/ai";
+import DescriptionAI from "../components/DescriptionAI";
 
 const MAX_IMAGES = 5;
 
@@ -27,12 +29,15 @@ export default function EditAdvert() {
 
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(null);
+  const [original, setOriginal] = useState({ title: "", description: "" });
+  const [aiInfo, setAiInfo] = useState({ status: "unchecked", reason: "" });
   const [existing, setExisting] = useState([]); // images already saved: { id, url, position }
   const [removedIds, setRemovedIds] = useState([]); // existing image ids to delete on save
   const [newFiles, setNewFiles] = useState([]); // [{ file, preview }]
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [stage, setStage] = useState("");
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
@@ -53,6 +58,8 @@ export default function EditAdvert() {
         setExisting(
           [...(data.advert_images || [])].sort((a, b) => a.position - b.position)
         );
+        setOriginal({ title: data.title || "", description: data.description || "" });
+        setAiInfo({ status: data.ai_status, reason: data.ai_reason || "" });
         setForm({
           title: data.title || "",
           categoryId: String(data.category_id),
@@ -70,6 +77,7 @@ export default function EditAdvert() {
 
   const keptExisting = existing.filter((img) => !removedIds.includes(img.id));
   const totalPhotos = keptExisting.length + newFiles.length;
+  const isBlocked = aiInfo.status === "blocked";
 
   const handleFiles = async (e) => {
     setError("");
@@ -117,6 +125,7 @@ export default function EditAdvert() {
     if (totalPhotos === 0) return setError("Please keep at least one photo.");
 
     setSaving(true);
+    setStage("Saving...");
 
     try {
       // 1. Update the text details
@@ -176,6 +185,24 @@ export default function EditAdvert() {
         if (deleteError) throw deleteError;
       }
 
+      // 4. If the title or description changed, run the AI safety check again
+      const textChanged =
+        form.title.trim() !== original.title.trim() ||
+        form.description.trim() !== original.description.trim();
+
+      if (textChanged) {
+        setStage("Checking your advert...");
+        const check = await checkAdvert(id);
+        if (check?.verdict === "blocked") {
+          navigate("/my-adverts", {
+            state: {
+              notice: `Your advert is hidden: ${check.reason} Please edit it and try again.`,
+            },
+          });
+          return;
+        }
+      }
+
       navigate("/my-adverts");
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -204,6 +231,19 @@ export default function EditAdvert() {
       </Link>
 
       <h1 className="text-3xl font-extrabold text-slate-900">Edit advert</h1>
+
+      {isBlocked && (
+        <div className="mt-4 flex gap-3 bg-red-50 border border-red-200 text-red-800 rounded-xl p-4 text-sm">
+          <ShieldAlert size={20} className="shrink-0" />
+          <div>
+            <p className="font-bold">This advert was hidden by our safety check</p>
+            {aiInfo.reason && <p className="mt-1">{aiInfo.reason}</p>}
+            <p className="mt-1">
+              Change the title or description to fix it. It will be checked again when you save.
+            </p>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-6 bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8 space-y-6">
         {/* Photos */}
@@ -307,11 +347,22 @@ export default function EditAdvert() {
         <div>
           <Label>Description</Label>
           <textarea name="description" value={form.description} onChange={update} rows={6} className={inputClass} required />
+          <DescriptionAI
+            value={form.description}
+            title={form.title}
+            onChange={(text) => setForm((prev) => ({ ...prev, description: text }))}
+          />
         </div>
 
         <div>
           <Label>Status</Label>
-          <select name="status" value={form.status} onChange={update} className={inputClass}>
+          <select
+            name="status"
+            value={form.status}
+            onChange={update}
+            disabled={isBlocked}
+            className={`${inputClass} disabled:bg-slate-100 disabled:text-slate-500`}
+          >
             <option value="active">Active (visible to everyone)</option>
             <option value="sold">Sold</option>
             <option value="hidden">Hidden</option>
@@ -324,7 +375,7 @@ export default function EditAdvert() {
           disabled={saving || processing}
           className="w-full py-3.5 bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2"
         >
-          {saving ? (<><Loader2 size={18} className="animate-spin" /> Saving...</>) : "Save changes"}
+          {saving ? (<><Loader2 size={18} className="animate-spin" /> {stage || "Saving..."}</>) : "Save changes"}
         </button>
       </form>
     </div>

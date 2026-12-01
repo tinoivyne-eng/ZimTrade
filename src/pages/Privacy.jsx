@@ -5,7 +5,7 @@ const CONTACT_EMAIL = "support@example.com";
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="October 2026">
+    <LegalLayout title="Privacy Policy" updated="December 2026">
       <p>
         This policy explains what information {APP_NAME} collects, why, and how it is used.
       </p>
@@ -42,11 +42,26 @@ export default function Privacy() {
         </p>
       </Section>
 
-      <Section title="5. AI-assisted adverts">
+      <Section title="5. AI features">
+        <p>We use Google's Gemini AI service in three places:</p>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>
+            "Fill in with AI": the photos you choose are sent to Google to draft a title and
+            description. This only happens when you press the button.
+          </li>
+          <li>
+            "Improve with AI" and "Add translation": the description text you wrote is sent to
+            Google to be rewritten or translated. This only happens when you press the button.
+          </li>
+          <li>
+            Safety check: when you publish or edit an advert, its title, description and cover photo
+            are sent to Google so we can detect scams and prohibited items. Clear violations are
+            hidden automatically, and other flagged adverts are reviewed by our team.
+          </li>
+        </ul>
         <p>
-          If you use the "Fill in with AI" button, the photos you selected are sent to Google's
-          Gemini service to draft a title and description. Only use it with photos you are happy
-          to share. The button is optional, and you can always write your advert yourself.
+          Do not put private information in your advert text or photos. Google may use content sent
+          through the free version of this service to improve its products.
         </p>
       </Section>
 

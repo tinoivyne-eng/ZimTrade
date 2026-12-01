@@ -5,7 +5,8 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { CITIES } from "../data/cities";
 import { prepareImage, isHeic } from "../lib/images";
-import { draftAdvert } from "../lib/ai";
+import { draftAdvert, checkAdvert } from "../lib/ai";
+import DescriptionAI from "../components/DescriptionAI";
 
 const MAX_IMAGES = 5;
 
@@ -38,6 +39,7 @@ export default function PostAdvert() {
   const [files, setFiles] = useState([]); // [{ file, preview }]
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [stage, setStage] = useState("");
   const [processing, setProcessing] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiDone, setAiDone] = useState(false);
@@ -128,6 +130,7 @@ export default function PostAdvert() {
     if (files.length === 0) return setError("Please add at least one photo.");
 
     setSubmitting(true);
+    setStage("Publishing...");
 
     try {
       // 1. Create the advert
@@ -178,6 +181,19 @@ export default function PostAdvert() {
         .insert(imageRows);
 
       if (imagesError) throw imagesError;
+
+      // 4. AI safety check (if the AI is busy, the advert stays published)
+      setStage("Checking your advert...");
+      const check = await checkAdvert(advert.id);
+
+      if (check?.verdict === "blocked") {
+        navigate("/my-adverts", {
+          state: {
+            notice: `Your advert was not published: ${check.reason} You can edit it and it will be checked again.`,
+          },
+        });
+        return;
+      }
 
       navigate(`/adverts/${advert.id}`);
     } catch (err) {
@@ -328,6 +344,11 @@ export default function PostAdvert() {
             className={inputClass}
             required
           />
+          <DescriptionAI
+            value={form.description}
+            title={form.title}
+            onChange={(text) => setForm((prev) => ({ ...prev, description: text }))}
+          />
         </div>
 
         {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
@@ -338,7 +359,7 @@ export default function PostAdvert() {
         >
           {submitting ? (
             <>
-              <Loader2 size={18} className="animate-spin" /> Publishing...
+              <Loader2 size={18} className="animate-spin" /> {stage || "Publishing..."}
             </>
           ) : (
             "Publish advert"
